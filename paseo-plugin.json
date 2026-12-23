@@ -1,0 +1,17 @@
+{
+  "id": "paseo-host-monitor",
+  "name": "Host Monitor",
+  "description": "Monitor CPU, memory and disk usage on your Mac and Linux hosts, inspect resource use by agent and set per-host alerts.",
+  "media": [
+    "assets/dashboard.png"
+  ],
+  "translations": {
+    "zh-CN": {
+      "name": "主机资源",
+      "description": "监控 Mac 和 Linux 主机资源，查看 Agent 占用与历史快照，并为每台主机独立设定预警。"
+    }
+  },
+  "requirements": {
+    "paseo": ">=0.22.4"
+  }
+}
