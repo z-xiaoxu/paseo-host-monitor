@@ -4,7 +4,7 @@ import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { View, TextInput, Switch } from "react-native";
 import { aliasPattern, defaults, hostId, settings, toggleAlerts, type Config } from "../shared/monitor";
 import { Chip, Label, type Theme } from "./common";
-
+import { useMonitorText } from "./i18n";
 import { type Draft, LimitFields, parseLimits } from "./Thresholds";
 
 function Form({
@@ -18,11 +18,12 @@ function Form({
   saving: boolean;
   save: (v: Config) => Promise<boolean>;
 }) {
+  const { t } = useMonitorText();
   const [aliases, setAliases] = useState(saved.hosts.join(", "));
   const [seconds, setSeconds] = useState(saved.seconds);
   const [muted, setMuted] = useState(saved.mutedHosts);
   const hosts = [...new Set(aliases.split(/[,，\s]+/).filter(Boolean))];
-  const targets = [null, ...hosts].map((alias) => ({ id: hostId(alias), name: alias ?? "本机 Mac" }));
+  const targets = [null, ...hosts].map((alias) => ({ id: hostId(alias), name: alias ?? t("local") }));
   const [open, setOpen] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [error, setError] = useState("");
@@ -37,11 +38,10 @@ function Form({
     fontSize: theme.fontSize?.base ?? 14,
   };
   function submit() {
-    if (hosts.some((h) => !aliasPattern.test(h)))
-      return setError("请填写 SSH 别名，多个别名用逗号分隔。");
+    if (hosts.some((h) => !aliasPattern.test(h))) return setError(t("invalidAliases"));
     const limits: Config["limits"] = {};
     for (const { id, name } of targets) {
-      const parsed = parseLimits(saved.limits[id] ?? defaults, drafts[id] ?? {});
+      const parsed = parseLimits(saved.limits[id] ?? defaults, drafts[id] ?? {}, t);
       if (typeof parsed === "string") {
         setOpen(id);
         return setError(name + " · " + parsed);
@@ -55,36 +55,35 @@ function Form({
   return (
     <View style={{ gap: 14, maxWidth: 660, width: "100%" }}>
       <Label theme={theme} bold big>
-        采集主机
+        {t("hosts")}
       </Label>
       <Label theme={theme} muted>
-        本机 Mac 始终采集。添加 Linux 主机时，填写已配置免交互登录的 SSH
-        别名，多个用逗号分隔。保存后会建立只读采集连接。
+        {t("setup")}
       </Label>
       <TextInput
-        accessibilityLabel="SSH 别名"
+        accessibilityLabel={t("aliases")}
         value={aliases}
         onChangeText={setAliases}
-        placeholder="例：devbox, staging"
+        placeholder={t("example")}
         placeholderTextColor={c.foregroundMuted}
         style={input}
         autoCapitalize="none"
         autoCorrect={false}
       />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Label theme={theme}>间隔</Label>
+        <Label theme={theme}>{t("frequency")}</Label>
         {([5, 10, 15] as const).map((v) => (
           <Chip theme={theme} key={v} active={seconds === v} press={() => setSeconds(v)}>
-            {v} 秒
+            {v} {t("seconds")}
           </Chip>
         ))}
       </View>
       <View style={{ height: 1, backgroundColor: c.border }} />
       <Label theme={theme} bold big>
-        主机预警
+        {t("alertSettings")}
       </Label>
       <Label theme={theme} muted>
-        开关和阈值分别保存到各台主机。关闭预警后仍然采样。
+        {t("alertHelp")}
       </Label>
       {targets.map(({ id, name }) => (
         <View key={id} style={{ gap: 12 }}>
@@ -95,10 +94,10 @@ function Form({
               </Label>
             </View>
             <Chip theme={theme} active={open === id} press={() => setOpen(open === id ? null : id)}>
-              {open === id ? "收起" : "预警阈值"}
+              {open === id ? t("less") : t("limits")}
             </Chip>
             <Switch
-              accessibilityLabel={name + "预警"}
+              accessibilityLabel={t("alertSwitch", { host: name })}
               value={!muted.includes(id)}
               onValueChange={(enabled) => setMuted((current) => toggleAlerts(current, id, enabled))}
             />
@@ -121,7 +120,7 @@ function Form({
       )}
       <View style={{ alignSelf: "flex-start" }}>
         <Chip theme={theme} active press={submit}>
-          {saving ? "保存中…" : "保存设置"}
+          {saving ? t("saving") : t("save")}
         </Chip>
       </View>
     </View>
@@ -129,6 +128,7 @@ function Form({
 }
 
 export function Settings({ theme }: PluginSurfaceProps) {
+  const { t } = useMonitorText();
   const state = useSettings(settings);
   return (
     <ScrollView contentContainerStyle={{ gap: 12, padding: 20 }}>
@@ -141,7 +141,7 @@ export function Settings({ theme }: PluginSurfaceProps) {
           save={(v) => state.save(v, state.revision)}
         />
       ) : (
-        <Label theme={theme}>{state.status === "loading" ? "正在读取设置…" : state.error}</Label>
+        <Label theme={theme}>{state.status === "loading" ? t("loadingSettings") : state.error}</Label>
       )}
       {!!state.saveError && (
         <Label theme={theme} color={theme.colors.statusDanger}>

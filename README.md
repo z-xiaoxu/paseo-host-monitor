@@ -4,9 +4,9 @@ Monitor your Mac and Linux hosts from Paseo. Select a CPU or memory spike to ins
 
 [English guide](OVERVIEW.md) · [中文说明](OVERVIEW.zh-CN.md)
 
-![The host dashboard showing 15 minutes of sample CPU and memory history, live metrics and two example agents](assets/dashboard.png)
+![The host dashboard showing 15 minutes of sample CPU and memory history, live metrics and two example agents](assets/dashboard-en.png)
 
-The screenshot uses sample data. The current interface is in Simplified Chinese.
+The dashboard follows the Paseo language setting and supports English and [Simplified Chinese](assets/dashboard.png). Both screenshots use sample data.
 
 ## Install from GitHub
 
@@ -16,13 +16,13 @@ Run this command on the Mac running your Paseo daemon. The plugin requires Paseo
 paseo plugin install git:z-xiaoxu/paseo-host-monitor
 ```
 
-Open **主机资源** at the bottom of the sidebar. The Mac is monitored immediately. To monitor Linux hosts, open the plugin settings, enter SSH aliases with verified host keys and non-interactive login, then save. Remote hosts need Python 3 and a readable procfs. No plugin is installed there.
+Open **Host Monitor** at the bottom of the sidebar. The Mac is monitored immediately. To monitor Linux hosts, open the plugin settings, enter SSH aliases with verified host keys and non-interactive login, then save. Remote hosts need Python 3 and a readable procfs. No plugin is installed there.
 
 ## Use
 
-- **预警** toggles alerts independently for each host. Sampling continues when alerts are off.
-- **预警阈值** adjusts the selected machine's thresholds. Save changes with **保存阈值**.
-- **返回实时** returns from a selected historical snapshot to the current sample.
+- **Alerts** toggles alerts independently for each host. Sampling continues when alerts are off.
+- **Alert thresholds** adjusts the selected machine's thresholds. Save changes with **Save thresholds**.
+- **Back to live** returns from a selected historical snapshot to the current sample.
 
 The Mac retains a rolling 24-hour history under `$PASEO_HOME/plugin-data/paseo-host-monitor/history.sqlite`. The default Paseo home is `~/.paseo`. Data collection pauses when the Mac sleeps or its daemon stops.
 

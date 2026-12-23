@@ -3,29 +3,30 @@ import { useSettings } from "@getpaseo/plugin/client";
 import { View, TextInput } from "react-native";
 import { defaults, settings, thresholds, type Thresholds, type Host } from "../shared/monitor";
 import { Chip, Label, type Theme } from "./common";
+import { useMonitorText, type Translate } from "./i18n";
 
 const fields = {
-  warn: ["可用内存低于", "%"],
-  memorySeconds: ["内存预警持续时间", "秒"],
-  critical: ["可用内存低于此值立即告警", "%"],
-  drop: ["2 分钟内可用内存降幅占总量", "%"],
-  cpu: ["CPU 使用率达到", "%"],
-  cpuSeconds: ["CPU 持续时间", "秒"],
-  disk: ["主目录磁盘剩余低于", "%"],
-  offlineSeconds: ["未收到采样", "秒"],
+  warn: ["warn", "%"],
+  memorySeconds: ["memorySeconds", "seconds"],
+  critical: ["criticalLimit", "%"],
+  drop: ["drop", "%"],
+  cpu: ["cpu", "%"],
+  cpuSeconds: ["cpuSeconds", "seconds"],
+  disk: ["diskLimit", "%"],
+  offlineSeconds: ["offlineSeconds", "seconds"],
 } as const;
 type Field = keyof typeof fields;
 const keys = Object.keys(fields) as Field[];
 export type Draft = Partial<Record<keyof Thresholds, string>>;
 
-export function parseLimits(saved: Thresholds, draft: Draft) {
+export function parseLimits(saved: Thresholds, draft: Draft, t: Translate) {
   const input = { ...saved, pressure: draft.pressure ?? saved.pressure };
   for (const k of keys) if (draft[k] !== undefined) input[k] = Number(draft[k]);
   const result = thresholds.safeParse(input);
   if (result.success) return result.data;
   const issue = result.error.issues[0];
   const key = issue.path[0] as Field | undefined;
-  if (!key) return issue.message;
+  if (!key) return t("invalidOrder");
   const range =
     fields[key][1] === "%"
       ? key === "cpu" || key === "drop"
@@ -34,7 +35,7 @@ export function parseLimits(saved: Thresholds, draft: Draft) {
       : key === "offlineSeconds"
         ? "20–3600"
         : "1–3600";
-  return fields[key][0] + "应为 " + range + " 的整数";
+  return t("integer", { field: t(fields[key][0]), range });
 }
 
 export function LimitFields({
@@ -50,13 +51,14 @@ export function LimitFields({
   draft: Draft;
   change: (d: Draft) => void;
 }) {
+  const { t } = useMonitorText();
   const c = theme.colors;
   const isMac = id === "local";
   return (
     <View style={{ gap: 10 }}>
       {isMac && (
         <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <Label theme={theme}>内存压力</Label>
+          <Label theme={theme}>{t("pressure")}</Label>
           {(["warning", "critical"] as const).map((value) => (
             <Chip
               key={value}
@@ -64,21 +66,23 @@ export function LimitFields({
               active={(draft.pressure ?? saved.pressure) === value}
               press={() => change({ ...draft, pressure: value })}
             >
-              {value === "warning" ? "偏高及以上" : "仅严重"}
+              {value === "warning" ? t("warningUp") : t("onlyCritical")}
             </Chip>
           ))}
         </View>
       )}
       {keys.map((k) => {
         if (isMac && (k === "warn" || k === "critical" || k === "memorySeconds")) return null;
-        const [title, unit] = fields[k];
+        const [label, suffix] = fields[k];
+        const title = t(label);
+        const unit = suffix === "%" ? "%" : t(suffix);
         return (
           <View key={k} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Label theme={theme}>{title}</Label>
             </View>
             <TextInput
-              accessibilityLabel={title + "（" + unit + "）"}
+              accessibilityLabel={title + " (" + unit + ")"}
               keyboardType="number-pad"
               value={draft[k] ?? String(saved[k])}
               onChangeText={(v) => change({ ...draft, [k]: v })}
@@ -105,17 +109,18 @@ export function LimitFields({
 }
 
 export function ThresholdPanel({ host, theme }: { host: Host; theme: Theme }) {
+  const { t } = useMonitorText();
   const state = useSettings(settings);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState(false);
   if (state.status !== "ready")
     return (
       <Label theme={theme} muted>
-        {state.status === "loading" ? "读取阈值…" : state.error}
+        {state.status === "loading" ? t("loadingLimits") : state.error}
       </Label>
     );
   const current = state.values.limits[host.id] ?? defaults;
-  const next = parseLimits(current, draft ?? {});
+  const next = parseLimits(current, draft ?? {}, t);
   async function submit() {
     if (state.status !== "ready" || state.saving || typeof next === "string") return;
     const limits = { ...state.values.limits, [host.id]: next };
@@ -134,16 +139,16 @@ export function ThresholdPanel({ host, theme }: { host: Host; theme: Theme }) {
             setSaved(false);
           }}
         >
-          {draft ? "取消修改" : "预警阈值"}
+          {draft ? t("cancel") : t("limits")}
         </Chip>
         {saved && (
           <Label theme={theme} muted color={theme.colors.statusSuccess}>
-            已保存
+            {t("saved")}
           </Label>
         )}
         {draft && (
           <Label theme={theme} muted lines={1}>
-            仅修改 {host.name}
+            {t("onlyHost", { host: host.name })}
           </Label>
         )}
       </View>
@@ -162,7 +167,7 @@ export function ThresholdPanel({ host, theme }: { host: Host; theme: Theme }) {
           )}
           <View style={{ alignSelf: "flex-start" }}>
             <Chip theme={theme} active press={submit}>
-              {state.saving ? "正在保存…" : "保存阈值"}
+              {state.saving ? t("saving") : t("saveLimits")}
             </Chip>
           </View>
         </>

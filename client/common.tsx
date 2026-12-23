@@ -13,18 +13,21 @@ import {
   diskPercent,
   size,
 } from "../shared/monitor";
+import { useMonitorText, type Translate } from "./i18n";
 
 export type Theme = PluginTheme;
 export function useMonitor() {
+  const { t } = useMonitorText();
   const [data, set] = useState<SubscriptionEvent<typeof live>>();
   const stream = useSubscription(live, {}, set);
   const error =
     stream.status === "error"
       ? stream.error.message
       : stream.status === "closed"
-        ? "监控连接已关闭"
+        ? t("closed")
         : data?.error;
-  return { hosts: data?.hosts ?? [], error, seconds: data?.seconds };
+  const hosts = data?.hosts.map((h) => (h.id === "local" ? { ...h, name: t("local") } : h)) ?? [];
+  return { hosts, error, seconds: data?.seconds };
 }
 export function clock(t: number) {
   const d = new Date(t);
@@ -38,14 +41,14 @@ export function tone({ colors: c }: Theme, level: Level) {
 export function pct(v: number | null) {
   return v === null ? "—" : Math.round(v) + "%";
 }
-export function status(h: Host) {
-  if (h.error || h.issues.includes("采集失联")) return "失联";
-  if (!h.last) return "连接中";
-  return { ok: "在线", warn: "预警", critical: "紧急" }[h.level];
+export function status(h: Host, t: Translate) {
+  if (h.error) return t("offline");
+  if (!h.last) return t("connecting");
+  return t(({ ok: "online", warn: "warning", critical: "critical" } as const)[h.level]);
 }
-export function pressure(s: Sample) {
-  if (s.pressure === null) return "可用 " + size(s.available);
-  return "压力" + { 1: "正常", 2: "偏高", 4: "严重" }[s.pressure];
+export function pressure(s: Sample, t: Translate) {
+  if (s.pressure === null) return t("free", { size: size(s.available) });
+  return t(({ 1: "normalPressure", 2: "highPressure", 4: "criticalPressure" } as const)[s.pressure]);
 }
 export function Label({
   theme,
@@ -116,15 +119,16 @@ export function Chip({
   );
 }
 export function HostCard({ theme, host, press }: { theme: Theme; host: Host; press: () => void }) {
+  const { t } = useMonitorText();
   const s = host.last,
     c = theme.colors;
   const color = tone(theme, host.error ? "critical" : host.level);
-  function bar(name: string, value: number | null, hint: string) {
+  function bar(name: "CPU" | "memory" | "disk", value: number | null, hint: string) {
     return (
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <View style={{ width: 36 }}>
+        <View style={{ width: 58 }}>
           <Label theme={theme} muted>
-            {name}
+            {name === "CPU" ? name : t(name)}
           </Label>
         </View>
         <View
@@ -141,7 +145,7 @@ export function HostCard({ theme, host, press }: { theme: Theme; host: Host; pre
               height: 5,
               borderRadius: 3,
               width: ((value ?? 0) + "%") as `${number}%`,
-              backgroundColor: name === "内存" && host.level !== "ok" ? color : c.accent,
+              backgroundColor: name === "memory" && host.level !== "ok" ? color : c.accent,
             }}
           />
         </View>
@@ -150,7 +154,7 @@ export function HostCard({ theme, host, press }: { theme: Theme; host: Host; pre
             {pct(value)}
           </Label>
         </View>
-        <View style={{ width: 92, alignItems: "flex-end" }}>
+        <View style={{ width: 118, alignItems: "flex-end" }}>
           <Label theme={theme} muted lines={1}>
             {hint}
           </Label>
@@ -175,15 +179,15 @@ export function HostCard({ theme, host, press }: { theme: Theme; host: Host; pre
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={host.name + " 资源详情"}
+        accessibilityLabel={t("hostDetails", { host: host.name })}
         onPress={press}
         style={({ pressed }) => ({ gap: 7, opacity: pressed ? 0.7 : 1 })}
       >
         {s && (
           <>
-            {bar("CPU", s.cpu, s.cores + " 核")}
-            {bar("内存", memoryPercent(s), pressure(s))}
-            {bar("磁盘", diskPercent(s), size(s.free) + " 可用")}
+            {bar("CPU", s.cpu, t("cores", { count: s.cores }))}
+            {bar("memory", memoryPercent(s), pressure(s, t))}
+            {bar("disk", diskPercent(s), t("free", { size: size(s.free) }))}
           </>
         )}
         {(host.error || host.issues.length > 0) && (
@@ -193,11 +197,11 @@ export function HostCard({ theme, host, press }: { theme: Theme; host: Host; pre
         )}
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Label theme={theme} muted color={color}>
-            {status(host)}
+            {status(host, t)}
             {s ? " · " + clock(s.at) : ""}
           </Label>
           <Label theme={theme} muted>
-            查看详情 ›
+            {t("details")} ›
           </Label>
         </View>
       </Pressable>
@@ -206,21 +210,22 @@ export function HostCard({ theme, host, press }: { theme: Theme; host: Host; pre
 }
 
 export function WarningSwitch({ theme, host }: { theme: Theme; host: Host }) {
+  const { t } = useMonitorText();
   const state = useSettings(settings);
   if (state.status !== "ready")
     return (
       <Label theme={theme} muted>
-        {state.status === "loading" ? "读取预警设置…" : state.error}
+        {state.status === "loading" ? t("loadingSettings") : state.error}
       </Label>
     );
   return (
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Label theme={theme} muted>
-          预警
+          {t("alertsLabel")}
         </Label>
         <Switch
-          accessibilityLabel={host.name + "预警"}
+          accessibilityLabel={t("alertSwitch", { host: host.name })}
           disabled={state.saving}
           value={host.enabled}
           onValueChange={(enabled) =>

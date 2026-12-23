@@ -26,20 +26,23 @@ import {
 } from "./common";
 import { ThresholdPanel } from "./Thresholds";
 import { Trend } from "./Trend";
+import { useMonitorText } from "./i18n";
 
 function Metrics({ theme, s }: { theme: Theme; s: Sample }) {
+  const { t } = useMonitorText();
   const c = theme.colors;
+  const used = size(s.memory - s.available);
   const cards = [
     [
-      "内存 · " + pressure(s),
+      t("memory") + " · " + pressure(s, t),
       pct(memoryPercent(s)),
-      (s.pressure !== null ? "估算 " : "") + size(s.memory - s.available) + " / " + size(s.memory),
+      (s.pressure !== null ? t("estimated", { size: used }) : used) + " / " + size(s.memory),
     ],
-    ["CPU", pct(s.cpu), s.platform + " · " + s.cores + " 核"],
-    ["磁盘 · 主目录", pct(diskPercent(s)), size(s.free) + " 可用"],
-    ["Swap", size(s.swap), s.swapTotal > 0 ? "共 " + size(s.swapTotal) : "未启用"],
+    ["CPU", pct(s.cpu), s.platform + " · " + t("cores", { count: s.cores })],
+    [t("homeDisk"), pct(diskPercent(s)), t("free", { size: size(s.free) })],
+    ["Swap", size(s.swap), s.swapTotal > 0 ? t("total", { size: size(s.swapTotal) }) : t("disabled")],
     [
-      "网络 · 接收",
+      t("network"),
       s.rx === null ? "—" : size(s.rx) + "/s",
       s.tx === null ? "—" : "↑ " + size(s.tx) + "/s",
     ],
@@ -121,6 +124,7 @@ function UsageRow({
 }
 
 function Ranking({ theme, s }: { theme: Theme; s: Sample }) {
+  const { t } = useMonitorText();
   const [sort, setSort] = useState<"cpu" | "rss">("rss");
   const compare = (a: Pick<ProcessRow, "cpu" | "rss">, b: Pick<ProcessRow, "cpu" | "rss">) =>
     (b[sort] ?? -1) - (a[sort] ?? -1);
@@ -129,11 +133,11 @@ function Ranking({ theme, s }: { theme: Theme; s: Sample }) {
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Label theme={theme} bold big>
-            Agent 资源归因
+            {t("agents")}
           </Label>
         </View>
         <Chip theme={theme} active={sort === "rss"} press={() => setSort("rss")}>
-          内存 ↓
+          {t("memory")} ↓
         </Chip>
         <Chip theme={theme} active={sort === "cpu"} press={() => setSort("cpu")}>
           CPU ↓
@@ -141,7 +145,7 @@ function Ranking({ theme, s }: { theme: Theme; s: Sample }) {
       </View>
       {s.agents.length === 0 && (
         <Label theme={theme} muted>
-          此时未识别到带 Paseo 标识的 Agent 进程。
+          {t("noAgents")}
         </Label>
       )}
       <View>
@@ -151,12 +155,16 @@ function Ranking({ theme, s }: { theme: Theme; s: Sample }) {
             theme={theme}
             row={a}
             title={<AgentTitle theme={theme} id={a.id} root={a.root} />}
-            info={a.count + " 个进程 · " + a.top.map((r) => r.name + " " + size(r.rss)).join(" · ")}
+            info={
+              t("processes", { count: a.count }) +
+              " · " +
+              a.top.map((r) => r.name + " " + size(r.rss)).join(" · ")
+            }
           />
         ))}
       </View>
       <Label theme={theme} bold big>
-        进程排行 · Top 10
+        {t("top")}
       </Label>
       <View>
         {[...s.processes]
@@ -178,20 +186,20 @@ function Ranking({ theme, s }: { theme: Theme; s: Sample }) {
                 "  /  PPID " +
                 p.parent +
                 "  ·  " +
-                (p.agent ? p.agent.slice(0, 8) : "未归属")
+                (p.agent ? p.agent.slice(0, 8) : t("unassigned"))
               }
             />
           ))}
       </View>
       <Label theme={theme} muted>
-        进程按常驻内存（RSS）统计，汇总可能重复计算共享页。单核满载为 100%。只归属带有 Agent ID 的 Paseo
-        进程及其子进程。
+        {t("note")}
       </Label>
     </View>
   );
 }
 
 function Detail({ theme, host, compact }: { theme: Theme; host: Host; compact: boolean }) {
+  const { t } = useMonitorText();
   const [at, select] = useState<number | null>(null);
   const load = useRpc(snapshot);
   const past = useQuery({
@@ -206,8 +214,8 @@ function Detail({ theme, host, compact }: { theme: Theme; host: Host; compact: b
     <>
       <View style={{ gap: 5 }}>
         <Label theme={theme} color={tone(theme, host.error ? "critical" : host.level)} bold>
-          {status(host)}
-          {host.last ? " · 最近采样 " + clock(host.last.at) : ""}
+          {status(host, t)}
+          {host.last ? " · " + t("last") + " " + clock(host.last.at) : ""}
         </Label>
         {(host.error || host.issues.length > 0) && (
           <Label theme={theme} color={theme.colors.statusWarning}>
@@ -219,15 +227,11 @@ function Detail({ theme, host, compact }: { theme: Theme; host: Host; compact: b
       <Trend theme={theme} host={host} compact={compact} at={at} select={select} />
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Label theme={theme} bold big>
-          {at !== null
-            ? "历史快照 · " + clock(at)
-            : host.error || host.issues.includes("采集失联")
-              ? "最后一次采样"
-              : "实时资源"}
+          {at !== null ? t("snapshot") + " · " + clock(at) : host.error ? t("last") : t("live")}
         </Label>
         {at !== null && (
           <Chip theme={theme} active press={() => select(null)}>
-            返回实时
+            {t("back")}
           </Chip>
         )}
       </View>
@@ -238,7 +242,7 @@ function Detail({ theme, host, compact }: { theme: Theme; host: Host; compact: b
         </>
       ) : (
         <Label theme={theme} muted>
-          {past.error?.message ?? (at !== null && past.data === null ? "快照已过期" : "等待采样…")}
+          {past.error?.message ?? (at !== null && past.data === null ? t("expired") : t("waiting"))}
         </Label>
       )}
     </>
@@ -246,6 +250,7 @@ function Detail({ theme, host, compact }: { theme: Theme; host: Host; compact: b
 }
 
 export function Dashboard({ theme, layout, params, openScreen }: PluginScreenProps) {
+  const { t } = useMonitorText();
   const { hosts, error, seconds } = useMonitor();
   const host = hosts.find((h) => h.id === params.id) ?? hosts[0];
   return (
@@ -266,7 +271,7 @@ export function Dashboard({ theme, layout, params, openScreen }: PluginScreenPro
             </Chip>
           ))}
           <Label theme={theme} muted>
-            {seconds ? "每 " + seconds + " 秒采样" : "正在连接…"}
+            {seconds ? t("interval", { seconds }) : t("connecting")}
           </Label>
           <View style={{ marginLeft: "auto" }}>
             {host && <WarningSwitch theme={theme} host={host} />}

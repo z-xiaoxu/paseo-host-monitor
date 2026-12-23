@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { history, ranges, type Host } from "../shared/monitor";
 import { Label, Chip, pct, clock, tone, type Theme } from "./common";
+import { useMonitorText } from "./i18n";
 
 type History = RpcOutput<typeof history>;
 type Point = History["points"][number];
@@ -21,6 +22,7 @@ function Chart({
   data: History;
   metric: "memory" | "cpu";
 }) {
+  const { t } = useMonitorText();
   const [width, setWidth] = useState(0);
   const c = theme.colors,
     color = metric === "cpu" ? c.accent : c.statusSuccess;
@@ -40,12 +42,12 @@ function Chart({
     <View style={{ flex: 1, gap: 8, minWidth: 0 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Label theme={theme} bold>
-          {metric === "cpu" ? "CPU" : "内存"}
+          {metric === "cpu" ? "CPU" : t("memory")}
         </Label>
         {peak && (
           <Pressable accessibilityRole="button" onPress={() => select(peak!.at)}>
             <Label theme={theme} color={color} muted>
-              峰值 {pct(peak[metric])} · {clock(peak.at)}
+              {t("peak")} {pct(peak[metric])} · {clock(peak.at)}
             </Label>
           </Pressable>
         )}
@@ -80,7 +82,7 @@ function Chart({
             disabled={!p}
             onPress={() => p && select(p.at)}
             accessibilityRole="button"
-            accessibilityLabel={p ? clock(p.at) + " " + pct(p[metric]) : "无采样"}
+            accessibilityLabel={p ? clock(p.at) + " " + pct(p[metric]) : t("noSample")}
             style={{
               flex: 1,
               height: "100%",
@@ -125,6 +127,7 @@ export function Trend({
   host: Host;
   compact: boolean;
 }) {
+  const { t } = useMonitorText();
   const [minutes, setMinutes] = useState<(typeof ranges)[number]>(15);
   const [all, setAll] = useState(false);
   const load = useRpc(history);
@@ -149,7 +152,7 @@ export function Trend({
               setAll(false);
             }}
           >
-            {m === 15 ? "15 分钟" : m / 60 + " 小时"}
+            {m === 15 ? t("minutes") : t("hours", { hours: m / 60 })}
           </Chip>
         ))}
       </View>
@@ -160,7 +163,7 @@ export function Trend({
       )}
       {result.isPending && (
         <Label theme={theme} muted>
-          正在读取历史…
+          {t("loadingHistory")}
         </Label>
       )}
       {data && (
@@ -170,12 +173,12 @@ export function Trend({
             <Chart theme={theme} data={data} metric="cpu" at={at} select={select} />
           </View>
           <Label theme={theme} muted>
-            点选柱形或峰值查看当时的进程与 Agent。空白区没有采样。
+            {t("hint")}
           </Label>
           {data.events.length > 0 && (
             <View style={{ gap: 8 }}>
               <Label theme={theme} bold>
-                异常记录
+                {t("events")}
               </Label>
               {data.events.slice(0, all ? undefined : 3).map((e) => (
                 <View key={e.at} style={{ flexDirection: "row", gap: 12 }}>
@@ -190,7 +193,7 @@ export function Trend({
               {data.events.length > 3 && (
                 <Pressable onPress={() => setAll(!all)}>
                   <Label theme={theme} color={theme.colors.accent}>
-                    {all ? "收起" : "查看全部 " + data.events.length + " 条"}
+                    {all ? t("less") : t("more", { total: data.events.length })}
                   </Label>
                 </Pressable>
               )}

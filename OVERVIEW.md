@@ -1,6 +1,6 @@
 # Host Monitor
 
-See CPU, memory, disk space, swap and network activity for your Mac and selected Linux machines in the Paseo sidebar. Select a host, then select a bar or a peak in its chart to see the processes and Paseo agents running at that time. The plugin interface is in Simplified Chinese.
+See CPU, memory, disk space, swap and network activity for your Mac and selected Linux machines in the Paseo sidebar. Select a host, then select a bar or a peak in its chart to see the processes and Paseo agents running at that time. The dashboard follows the Paseo language setting. It uses Simplified Chinese for zh-CN and English for other languages.
 
 ## How it works
 

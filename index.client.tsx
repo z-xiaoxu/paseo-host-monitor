@@ -8,8 +8,10 @@ import { View } from "react-native";
 import { HostCard, Label, useMonitor, tone } from "./client/common";
 import { Dashboard } from "./client/Dashboard";
 import { Settings } from "./client/Settings";
+import { messages, useMonitorText } from "./client/i18n";
 
 function Summary({ theme, openScreen }: PluginPopoverProps) {
+  const { t } = useMonitorText();
   const { hosts, error } = useMonitor();
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
@@ -22,10 +24,10 @@ function Summary({ theme, openScreen }: PluginPopoverProps) {
         }}
       >
         <Label theme={theme} bold>
-          主机资源
+          {t("title")}
         </Label>
         <Label theme={theme} muted>
-          按主机预警
+          {t("perHost")}
         </Label>
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12, gap: 10 }}>
@@ -47,6 +49,7 @@ function Summary({ theme, openScreen }: PluginPopoverProps) {
   );
 }
 function MonitorItem({ theme, currentScreen, openPopover }: PluginSidebarItemProps) {
+  const { t } = useMonitorText();
   const { hosts, error } = useMonitor();
   const watching = hosts.filter((h) => h.enabled);
   const allMuted = hosts.length > 0 && !watching.length;
@@ -58,12 +61,12 @@ function MonitorItem({ theme, currentScreen, openPopover }: PluginSidebarItemPro
         ? "warn"
         : "ok";
   const text = error
-    ? "异常"
+    ? t("error")
     : allMuted
-      ? "预警已关"
+      ? t("muted")
       : count
-        ? count + " 异常"
-        : hosts.filter((h) => h.last && !h.error).length + " 在线";
+        ? t("alerts", { count })
+        : t("onlineCount", { total: hosts.filter((h) => h.last && !h.error).length });
   return (
     <SidebarRow
       icon="Activity"
@@ -83,8 +86,17 @@ function MonitorItem({ theme, currentScreen, openPopover }: PluginSidebarItemPro
   );
 }
 export default function contribute(client: PluginClientContext) {
-  client.addSidebarFooterItem({ id: "resources", title: "主机资源", Component: MonitorItem });
-  client.addScreen({ id: "resources", title: "主机资源", Component: Dashboard });
-  client.addSettingsScreen({ id: "monitor", title: "主机资源", icon: "Activity", Component: Settings });
+  client.addSidebarFooterItem({
+    id: "resources",
+    title: messages.message("title"),
+    Component: MonitorItem,
+  });
+  client.addScreen({ id: "resources", title: messages.message("title"), Component: Dashboard });
+  client.addSettingsScreen({
+    id: "monitor",
+    title: messages.message("title"),
+    icon: "Activity",
+    Component: Settings,
+  });
   return () => {};
 }
