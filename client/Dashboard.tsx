@@ -27,6 +27,7 @@ import {
 import { ThresholdPanel } from "./Thresholds";
 import { Trend } from "./Trend";
 import { useMonitorText } from "./i18n";
+import type { Monitor } from "./monitor";
 
 function Metrics({ theme, s }: { theme: Theme; s: Sample }) {
   const { t } = useMonitorText();
@@ -249,9 +250,15 @@ function Detail({ theme, host, compact }: { theme: Theme; host: Host; compact: b
   );
 }
 
-export function Dashboard({ theme, layout, params, openScreen }: PluginScreenProps) {
+export function Dashboard({
+  theme,
+  layout,
+  params,
+  openScreen,
+  monitor,
+}: PluginScreenProps & { monitor: Monitor }) {
   const { t } = useMonitorText();
-  const { hosts, error, seconds } = useMonitor();
+  const { hosts, error, seconds, connection } = useMonitor(monitor);
   const host = hosts.find((h) => h.id === params.id) ?? hosts[0];
   return (
     <ScrollView
@@ -271,7 +278,7 @@ export function Dashboard({ theme, layout, params, openScreen }: PluginScreenPro
             </Chip>
           ))}
           <Label theme={theme} muted>
-            {seconds ? t("interval", { seconds }) : t("connecting")}
+            {seconds ? t("interval", { seconds }) : connection}
           </Label>
           <View style={{ marginLeft: "auto" }}>
             {host && <WarningSwitch theme={theme} host={host} />}

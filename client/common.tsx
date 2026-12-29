@@ -1,12 +1,11 @@
-import { useState } from "react";
-import type { PluginTheme, SubscriptionEvent } from "@getpaseo/plugin";
-import { useSettings, useSubscription } from "@getpaseo/plugin/client";
+import { useSyncExternalStore } from "react";
+import type { PluginTheme } from "@getpaseo/plugin";
+import { useSettings } from "@getpaseo/plugin/client";
 import { Pressable, Text, View, Switch } from "react-native";
 import {
   type Host,
   type Sample,
   type Level,
-  live,
   settings,
   toggleAlerts,
   memoryPercent,
@@ -14,20 +13,26 @@ import {
   size,
 } from "../shared/monitor";
 import { useMonitorText, type Translate } from "./i18n";
+import type { Monitor } from "./monitor";
 
 export type Theme = PluginTheme;
-export function useMonitor() {
+export function useMonitor(monitor: Monitor) {
   const { t } = useMonitorText();
-  const [data, set] = useState<SubscriptionEvent<typeof live>>();
-  const stream = useSubscription(live, {}, set);
-  const error =
-    stream.status === "error"
-      ? stream.error.message
-      : stream.status === "closed"
-        ? t("closed")
-        : data?.error;
-  const hosts = data?.hosts.map((h) => (h.id === "local" ? { ...h, name: t("local") } : h)) ?? [];
-  return { hosts, error, seconds: data?.seconds };
+  const state = useSyncExternalStore(monitor.subscribe, monitor.getSnapshot);
+  if (state.status !== "live") {
+    return {
+      hosts: [],
+      connection: t(state.status),
+      error: state.status === "reconnecting" ? state.reason : undefined,
+    };
+  }
+  const { hosts, seconds, error } = state.data;
+  return {
+    hosts: hosts.map((h) => (h.id === "local" ? { ...h, name: t("local") } : h)),
+    seconds,
+    error,
+    connection: null,
+  };
 }
 export function clock(t: number) {
   const d = new Date(t);

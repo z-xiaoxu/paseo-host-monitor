@@ -9,10 +9,11 @@ import { HostCard, Label, useMonitor, tone } from "./client/common";
 import { Dashboard } from "./client/Dashboard";
 import { Settings } from "./client/Settings";
 import { messages, useMonitorText } from "./client/i18n";
+import { createMonitor, type Monitor } from "./client/monitor";
 
-function Summary({ theme, openScreen }: PluginPopoverProps) {
+function Summary({ theme, openScreen, monitor }: PluginPopoverProps & { monitor: Monitor }) {
   const { t } = useMonitorText();
-  const { hosts, error } = useMonitor();
+  const { hosts, error, connection } = useMonitor(monitor);
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
       <View
@@ -27,7 +28,7 @@ function Summary({ theme, openScreen }: PluginPopoverProps) {
           {t("title")}
         </Label>
         <Label theme={theme} muted>
-          {t("perHost")}
+          {connection ?? t("perHost")}
         </Label>
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12, gap: 10 }}>
@@ -48,9 +49,14 @@ function Summary({ theme, openScreen }: PluginPopoverProps) {
     </View>
   );
 }
-function MonitorItem({ theme, currentScreen, openPopover }: PluginSidebarItemProps) {
+function MonitorItem({
+  theme,
+  currentScreen,
+  openPopover,
+  monitor,
+}: PluginSidebarItemProps & { monitor: Monitor }) {
   const { t } = useMonitorText();
-  const { hosts, error } = useMonitor();
+  const { hosts, error, connection } = useMonitor(monitor);
   const watching = hosts.filter((h) => h.enabled);
   const allMuted = hosts.length > 0 && !watching.length;
   const count = watching.filter((h) => h.level !== "ok" || h.error).length;
@@ -60,13 +66,15 @@ function MonitorItem({ theme, currentScreen, openPopover }: PluginSidebarItemPro
       : count
         ? "warn"
         : "ok";
-  const text = error
-    ? t("error")
-    : allMuted
-      ? t("muted")
-      : count
-        ? t("alerts", { count })
-        : t("onlineCount", { total: hosts.filter((h) => h.last && !h.error).length });
+  const text =
+    connection ??
+    (error
+      ? t("settingsError")
+      : allMuted
+        ? t("muted")
+        : count
+          ? t("alerts", { count })
+          : t("onlineCount", { total: hosts.filter((h) => h.last && !h.error).length }));
   return (
     <SidebarRow
       icon="Activity"
@@ -76,27 +84,32 @@ function MonitorItem({ theme, currentScreen, openPopover }: PluginSidebarItemPro
           theme={theme}
           muted
           bold
-          color={allMuted ? theme.colors.foregroundMuted : tone(theme, severity)}
+          color={connection || allMuted ? theme.colors.foregroundMuted : tone(theme, severity)}
         >
           {text}
         </Label>
       }
-      onPress={() => openPopover(Summary)}
+      onPress={() => openPopover((props) => <Summary {...props} monitor={monitor} />)}
     />
   );
 }
 export default function contribute(client: PluginClientContext) {
+  const monitor = createMonitor(client);
   client.addSidebarFooterItem({
     id: "resources",
     title: messages.message("title"),
-    Component: MonitorItem,
+    Component: (props) => <MonitorItem {...props} monitor={monitor} />,
   });
-  client.addScreen({ id: "resources", title: messages.message("title"), Component: Dashboard });
+  client.addScreen({
+    id: "resources",
+    title: messages.message("title"),
+    Component: (props) => <Dashboard {...props} monitor={monitor} />,
+  });
   client.addSettingsScreen({
     id: "monitor",
     title: messages.message("title"),
     icon: "Activity",
     Component: Settings,
   });
-  return () => {};
+  return monitor.dispose;
 }
